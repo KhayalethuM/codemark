@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CodeMark — Automated Assessment</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --bg2: #161b27;
+    --bg3: #1e2538;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.15);
+    --text: #e8eaf0;
+    --text2: #8b92a8;
+    --text3: #555e78;
+    --accent: #4f8ef7;
+    --accent2: #3a6fd8;
+    --green: #2ecc87;
+    --green-bg: rgba(46,204,135,0.1);
+    --red: #e05260;
+    --red-bg: rgba(224,82,96,0.1);
+    --yellow: #f5a623;
+    --yellow-bg: rgba(245,166,35,0.1);
+    --radius: 10px;
+    --radius-lg: 16px;
+    --mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+    --sans: 'DM Sans', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; }
+
+  /* FONTS */
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  /* LAYOUT */
+  .screen { display: none; min-height: 100vh; }
+  .screen.active { display: flex; flex-direction: column; }
+
+  /* LOGIN */
+  #login-screen { align-items: center; justify-content: center; }
+  .login-box {
+    background: var(--bg2); border: 0.5px solid var(--border2);
+    border-radius: var(--radius-lg); padding: 2.5rem; width: 380px;
+    max-width: 95vw;
+  }
+  .logo { text-align: center; margin-bottom: 2rem; }
+  .logo h1 { font-size: 28px; font-weight: 600; letter-spacing: -0.5px; }
+  .logo h1 span { color: var(--accent); }
+  .logo p { color: var(--text2); font-size: 13px; margin-top: 4px; }
+  .field { margin-bottom: 1rem; }
+  .field label { display: block; font-size: 12px; color: var(--text2); margin-bottom: 6px; font-weight: 500; letter-spacing: 0.3px; text-transform: uppercase; }
+  .field input, .field select, .field textarea {
+    width: 100%; background: var(--bg3); border: 0.5px solid var(--border2);
+    border-radius: var(--radius); padding: 10px 14px; color: var(--text);
+    font-family: var(--sans); font-size: 14px; outline: none;
+    transition: border-color 0.2s;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--accent); }
+  .field select option { background: var(--bg3); }
+  .field textarea { resize: vertical; min-height: 90px; font-family: var(--mono); font-size: 12px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 20px; border-radius: var(--radius); border: none;
+    font-family: var(--sans); font-size: 14px; font-weight: 500;
+    cursor: pointer; transition: all 0.15s; text-decoration: none;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent2); }
+  .btn-secondary { background: var(--bg3); color: var(--text); border: 0.5px solid var(--border2); }
+  .btn-secondary:hover { border-color: var(--accent); }
+  .btn-danger { background: var(--red-bg); color: var(--red); border: 0.5px solid rgba(224,82,96,0.3); }
+  .btn-danger:hover { background: rgba(224,82,96,0.2); }
+  .btn-success { background: var(--green-bg); color: var(--green); border: 0.5px solid rgba(46,204,135,0.3); }
+  .btn-success:hover { background: rgba(46,204,135,0.2); }
+  .btn-sm { padding: 6px 14px; font-size: 12px; }
+  .btn-full { width: 100%; justify-content: center; }
+  .role-tabs { display: flex; gap: 8px; margin-bottom: 1.5rem; }
+  .role-tab {
+    flex: 1; padding: 8px; text-align: center; border-radius: var(--radius);
+    border: 0.5px solid var(--border); background: var(--bg3); color: var(--text2);
+    cursor: pointer; font-size: 13px; transition: all 0.15s;
+  }
+  .role-tab.active { border-color: var(--accent); color: var(--accent); background: rgba(79,142,247,0.08); }
+  .err-msg { background: var(--red-bg); border: 0.5px solid rgba(224,82,96,0.3); border-radius: var(--radius); padding: 10px 14px; font-size: 13px; color: var(--red); margin-bottom: 1rem; }
+
+  /* TOP NAV */
+  .topnav {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 24px; background: var(--bg2); border-bottom: 0.5px solid var(--border);
+    position: sticky; top: 0; z-index: 10;
+  }
+  .topnav .brand { font-weight: 600; font-size: 18px; letter-spacing: -0.3px; }
+  .topnav .brand span { color: var(--accent); }
+  .nav-user { display: flex; align-items: center; gap: 12px; }
+  .avatar {
+    width: 32px; height: 32px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 600;
+  }
+  .avatar-admin { background: rgba(79,142,247,0.2); color: var(--accent); }
+  .avatar-student { background: rgba(46,204,135,0.15); color: var(--green); }
+  .user-name { font-size: 13px; color: var(--text2); }
+
+  /* TABS */
+  .tab-bar { display: flex; gap: 4px; padding: 16px 24px 0; border-bottom: 0.5px solid var(--border); }
+  .tab {
+    padding: 8px 18px; border-radius: var(--radius) var(--radius) 0 0;
+    font-size: 13px; color: var(--text2); cursor: pointer;
+    border: 0.5px solid transparent; transition: all 0.15s;
+    border-bottom: none; margin-bottom: -1px;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { background: var(--bg2); border-color: var(--border); color: var(--text); border-bottom-color: var(--bg2); }
+  .tab-content { display: none; padding: 24px; }
+  .tab-content.active { display: block; }
+
+  /* MAIN CONTENT */
+  .main { flex: 1; }
+
+  /* CARDS */
+  .card {
+    background: var(--bg2); border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg); padding: 1.25rem;
+  }
+  .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+  .card-title { font-size: 15px; font-weight: 500; }
+  .card-sub { font-size: 12px; color: var(--text2); margin-top: 2px; }
+
+  /* TABLES */
+  .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .data-table th { padding: 8px 12px; text-align: left; color: var(--text3); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 0.5px solid var(--border); }
+  .data-table td { padding: 10px 12px; border-bottom: 0.5px solid var(--border); color: var(--text2); vertical-align: middle; }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+  /* BADGES */
+  .badge {
+    display: inline-flex; align-items: center; padding: 3px 10px;
+    border-radius: 20px; font-size: 11px; font-weight: 500;
+  }
+  .badge-green { background: var(--green-bg); color: var(--green); }
+  .badge-red { background: var(--red-bg); color: var(--red); }
+  .badge-yellow { background: var(--yellow-bg); color: var(--yellow); }
+  .badge-blue { background: rgba(79,142,247,0.12); color: var(--accent); }
+  .badge-gray { background: rgba(255,255,255,0.06); color: var(--text2); }
+
+  /* STATS ROW */
+  .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .stat-card { background: var(--bg3); border-radius: var(--radius); padding: 1rem; }
+  .stat-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+  .stat-value { font-size: 26px; font-weight: 500; }
+  .stat-value.green { color: var(--green); }
+  .stat-value.red { color: var(--red); }
+  .stat-value.blue { color: var(--accent); }
+
+  /* FILE DROP ZONE */
+  .drop-zone {
+    border: 1.5px dashed var(--border2); border-radius: var(--radius-lg);
+    padding: 2rem; text-align: center; cursor: pointer;
+    transition: all 0.2s; background: var(--bg3);
+  }
+  .drop-zone:hover, .drop-zone.dragover { border-color: var(--accent); background: rgba(79,142,247,0.05); }
+  .drop-zone-icon { font-size: 28px; margin-bottom: 8px; opacity: 0.6; }
+  .drop-zone-text { font-size: 14px; color: var(--text2); margin-bottom: 4px; }
+  .drop-zone-hint { font-size: 12px; color: var(--text3); }
+  .file-chosen { font-size: 12px; color: var(--green); margin-top: 8px; }
+
+  /* CODE BLOCK */
+  .code-block {
+    background: var(--bg); border: 0.5px solid var(--border);
+    border-radius: var(--radius); padding: 1rem;
+    font-family: var(--mono); font-size: 12px; color: #c9d1d9;
+    white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow-y: auto;
+  }
+
+  /* PROGRESS */
+  .progress-bar { background: var(--bg3); border-radius: 4px; height: 6px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 4px; transition: width 0.5s; }
+  .progress-fill.green { background: var(--green); }
+  .progress-fill.red { background: var(--red); }
+  .progress-fill.yellow { background: var(--yellow); }
+
+  /* TEST RESULT */
+  .test-result-item {
+    background: var(--bg3); border-radius: var(--radius);
+    border-left: 3px solid transparent; padding: 12px 14px; margin-bottom: 8px;
+  }
+  .test-result-item.pass { border-left-color: var(--green); }
+  .test-result-item.fail { border-left-color: var(--red); }
+  .test-result-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .test-result-name { font-size: 13px; font-weight: 500; }
+  .test-result-body { font-size: 11px; color: var(--text2); font-family: var(--mono); margin-top: 6px; }
+  .test-result-label { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 2px; }
+
+  /* AI FEEDBACK */
+  .ai-feedback {
+    background: rgba(79,142,247,0.05); border: 0.5px solid rgba(79,142,247,0.2);
+    border-radius: var(--radius-lg); padding: 1.25rem; margin-top: 1rem;
+  }
+  .ai-feedback-header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px; font-weight: 500; color: var(--accent); }
+  .ai-feedback-body { font-size: 13px; color: var(--text2); line-height: 1.7; white-space: pre-wrap; }
+
+  /* SPLIT GRID */
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 700px) { .split { grid-template-columns: 1fr; } }
+
+  /* MISC */
+  .section-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text3); font-weight: 500; margin-bottom: 10px; }
+  .mt1 { margin-top: 8px; } .mt2 { margin-top: 16px; } .mt3 { margin-top: 24px; }
+  .mb1 { margin-bottom: 8px; } .mb2 { margin-bottom: 16px; }
+  .flex { display: flex; } .items-center { align-items: center; } .gap2 { gap: 8px; } .gap3 { gap: 12px; }
+  .text-sm { font-size: 13px; } .text-xs { font-size: 11px; } .text-muted { color: var(--text2); }
+  .loader { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(79,142,247,0.3); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .empty-state { text-align: center; padding: 3rem; color: var(--text3); }
+  .empty-state-icon { font-size: 32px; margin-bottom: 10px; opacity: 0.4; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 500px) { .form-row { grid-template-columns: 1fr; } }
+  .tag { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-family: var(--mono); background: rgba(255,255,255,0.06); color: var(--text2); }
+  .test-type-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+  .test-type-tab { padding: 5px 14px; border-radius: 20px; font-size: 12px; cursor: pointer; border: 0.5px solid var(--border2); color: var(--text2); transition: all 0.15s; }
+  .test-type-tab.active { background: rgba(79,142,247,0.12); color: var(--accent); border-color: var(--accent); }
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 100; }
+  .modal { background: var(--bg2); border: 0.5px solid var(--border2); border-radius: var(--radius-lg); padding: 1.5rem; width: 520px; max-width: 95vw; max-height: 90vh; overflow-y: auto; }
+  .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; }
+  .modal-title { font-size: 16px; font-weight: 500; }
+  .close-btn { background: none; border: none; color: var(--text2); cursor: pointer; font-size: 18px; padding: 2px 6px; border-radius: 4px; }
+  .close-btn:hover { color: var(--text); background: var(--bg3); }
+  .score-circle { width: 90px; height: 90px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0 auto 1rem; font-weight: 600; }
+  .score-big { font-size: 24px; }
+  .score-sub { font-size: 11px; opacity: 0.7; }
+  .divider { height: 0.5px; background: var(--border); margin: 16px 0; }
+  .streaming-cursor { display: inline-block; width: 2px; height: 13px; background: var(--accent); animation: blink 0.8s step-end infinite; vertical-align: text-bottom; margin-left: 2px; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+</style>
+</head>
+<body>
+
+<!-- ==================== LOGIN SCREEN ==================== -->
+<div id="login-screen" class="screen active">
+  <div class="login-box">
+    <div class="logo">
+      <h1>Code<span>Mark</span></h1>
+      <p>Automated Code Assessment Platform</p>
+    </div>
+    <div class="role-tabs">
+      <div class="role-tab active" onclick="selectRole('student')">Student</div>
+      <div class="role-tab" onclick="selectRole('admin')">Admin</div>
+    </div>
+    <div id="login-error" class="err-msg" style="display:none"></div>
+    <div class="field">
+      <label>Student ID / Username</label>
+      <input type="text" id="login-user" placeholder="e.g. u21234567" />
+    </div>
+    <div class="field">
+      <label>Password</label>
+      <input type="password" id="login-pass" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()" />
+    </div>
+    <button class="btn btn-primary btn-full mt2" onclick="doLogin()">Sign in</button>
+  </div>
+</div>
+
+<!-- ==================== ADMIN SCREEN ==================== -->
+<div id="admin-screen" class="screen">
+  <nav class="topnav">
+    <div class="brand">Code<span>Mark</span> <span style="color:var(--text3);font-weight:400;font-size:13px;margin-left:6px">Admin</span></div>
+    <div class="nav-user">
+      <div class="avatar avatar-admin" id="admin-avatar">A</div>
+      <span class="user-name" id="admin-name">Admin</span>
+      <button class="btn btn-sm btn-secondary" onclick="logout()">Sign out</button>
+    </div>
+  </nav>
+  <div class="main">
+    <div class="tab-bar">
+      <div class="tab active" onclick="adminTab('dashboard')">Dashboard</div>
+      <div class="tab" onclick="adminTab('students')">Students</div>
+      <div class="tab" onclick="adminTab('assignments')">Assignments</div>
+      <div class="tab" onclick="adminTab('submissions')">Submissions</div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div id="tab-dashboard" class="tab-content active">
+      <div class="stats-row" id="admin-stats"></div>
+      <div class="split">
+        <div class="card">
+          <div class="card-header"><div><div class="card-title">Recent submissions</div></div></div>
+          <table class="data-table" id="recent-submissions-table">
+            <thead><tr><th>Student</th><th>Assignment</th><th>Score</th><th>When</th></tr></thead>
+            <tbody id="recent-submissions-body"></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <div class="card-header"><div><div class="card-title">Assignment overview</div></div></div>
+          <table class="data-table">
+            <thead><tr><th>Title</th><th>Lang</th><th>Tests</th><th>Submissions</th></tr></thead>
+            <tbody id="assignment-overview-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- STUDENTS -->
+    <div id="tab-students" class="tab-content">
+      <div class="card mb2">
+        <div class="card-header"><div class="card-title">Register new student</div></div>
+        <div class="form-row">
+          <div class="field" style="margin:0"><label>Full name</label><input type="text" id="new-student-name" placeholder="Sipho Dlamini" /></div>
+          <div class="field" style="margin:0"><label>Student number</label><input type="text" id="new-student-id" placeholder="u21234567" /></div>
+        </div>
+        <div class="form-row mt2">
+          <div class="field" style="margin:0"><label>Password</label><input type="password" id="new-student-pass" placeholder="Temporary password" /></div>
+          <div class="field" style="margin:0"><label>Email (optional)</label><input type="text" id="new-student-email" placeholder="student@uni.ac.za" /></div>
+        </div>
+        <button class="btn btn-primary mt2" onclick="registerStudent()">Register student</button>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">Registered students</div><span class="badge badge-blue" id="student-count-badge">0</span></div>
+        <table class="data-table">
+          <thead><tr><th>Name</th><th>ID</th><th>Email</th><th>Submissions</th><th>Avg score</th><th></th></tr></thead>
+          <tbody id="students-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ASSIGNMENTS -->
+    <div id="tab-assignments" class="tab-content">
+      <div class="card mb2">
+        <div class="card-header"><div class="card-title">Create assignment</div></div>
+        <div class="form-row">
+          <div class="field" style="margin:0"><label>Title</label><input type="text" id="asgn-title" placeholder="Lab 3 — Sorting algorithms" /></div>
+          <div class="field" style="margin:0">
+            <label>Language</label>
+            <select id="asgn-lang"><option value="python">Python</option><option value="cpp">C / C++</option><option value="both">Python or C++</option></select>
+          </div>
+        </div>
+        <div class="field mt2"><label>Description / brief</label><textarea id="asgn-desc" placeholder="Describe what students need to implement..."></textarea></div>
+        <div class="divider"></div>
+        <div class="card-title mb2">Test cases</div>
+        <div class="test-type-tabs">
+          <div class="test-type-tab active" id="tc-tab-io" onclick="switchTcTab('io')">I/O pairs</div>
+          <div class="test-type-tab" id="tc-tab-unit" onclick="switchTcTab('unit')">Unit tests</div>
+        </div>
+        <!-- I/O pairs -->
+        <div id="tc-io-panel">
+          <div id="io-cases-list"></div>
+          <button class="btn btn-secondary btn-sm mt1" onclick="addIOCase()">+ Add test case</button>
+        </div>
+        <!-- Unit tests -->
+        <div id="tc-unit-panel" style="display:none">
+          <div class="field"><label>Python unit test code (pytest style)</label><textarea id="unit-py-code" placeholder="def test_bubble_sort():\n    assert bubble_sort([3,1,2]) == [1,2,3]\n\ndef test_empty():\n    assert bubble_sort([]) == []" style="min-height:140px"></textarea></div>
+          <div class="field"><label>C++ test code (function call checks)</label><textarea id="unit-cpp-code" placeholder='// assertions checked via output\nassert(bubbleSort({3,1,2}) == vector<int>{1,2,3});\nassert(bubbleSort({}) == vector<int>{});' style="min-height:100px"></textarea></div>
+        </div>
+        <div class="field mt2"><label>Due date (optional)</label><input type="datetime-local" id="asgn-due" /></div>
+        <button class="btn btn-primary mt2" onclick="createAssignment()">Create assignment</button>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">Assignments</div></div>
+        <table class="data-table">
+          <thead><tr><th>Title</th><th>Language</th><th>Tests</th><th>Due</th><th>Status</th><th></th></tr></thead>
+          <tbody id="assignments-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- SUBMISSIONS -->
+    <div id="tab-submissions" class="tab-content">
+      <div class="flex items-center gap3 mb2" style="flex-wrap:wrap">
+        <select class="field" style="margin:0;width:auto;min-width:180px" id="filter-asgn" onchange="renderSubmissionsTable()">
+          <option value="">All assignments</option>
+        </select>
+        <select class="field" style="margin:0;width:auto;min-width:160px" id="filter-student" onchange="renderSubmissionsTable()">
+          <option value="">All students</option>
+        </select>
+      </div>
+      <div class="card">
+        <table class="data-table">
+          <thead><tr><th>Student</th><th>Assignment</th><th>Language</th><th>Score</th><th>Tests</th><th>Submitted</th><th></th></tr></thead>
+          <tbody id="submissions-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== STUDENT SCREEN ==================== -->
+<div id="student-screen" class="screen">
+  <nav class="topnav">
+    <div class="brand">Code<span>Mark</span></div>
+    <div class="nav-user">
+      <div class="avatar avatar-student" id="student-avatar">S</div>
+      <span class="user-name" id="student-display-name">Student</span>
+      <button class="btn btn-sm btn-secondary" onclick="logout()">Sign out</button>
+    </div>
+  </nav>
+  <div class="main">
+    <div class="tab-bar">
+      <div class="tab active" onclick="studentTab('assignments')">Assignments</div>
+      <div class="tab" onclick="studentTab('my-submissions')">My submissions</div>
+    </div>
+
+    <!-- STUDENT ASSIGNMENTS -->
+    <div id="stab-assignments" class="tab-content active">
+      <div id="student-assignments-list"></div>
+    </div>
+
+    <!-- STUDENT SUBMISSIONS -->
+    <div id="stab-my-submissions" class="tab-content">
+      <div class="card">
+        <table class="data-table">
+          <thead><tr><th>Assignment</th><th>Language</th><th>Score</th><th>Tests passed</th><th>Submitted</th><th></th></tr></thead>
+          <tbody id="my-submissions-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SUBMIT MODAL ==================== -->
+<div id="submit-modal" class="modal-overlay" style="display:none" onclick="if(event.target===this&&!isMarking)closeSubmitModal()">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="submit-modal-title">Submit code</div>
+      <button class="close-btn" onclick="if(!isMarking)closeSubmitModal()">&#10005;</button>
+    </div>
+    <div id="submit-modal-body"></div>
+  </div>
+</div>
+
+<!-- ==================== RESULT MODAL ==================== -->
+<div id="result-modal" class="modal-overlay" style="display:none" onclick="if(event.target===this)document.getElementById('result-modal').style.display='none'">
+  <div class="modal" style="width:600px">
+    <div class="modal-header">
+      <div class="modal-title">Submission result</div>
+      <button class="close-btn" onclick="document.getElementById('result-modal').style.display='none'">&#10005;</button>
+    </div>
+    <div id="result-modal-body"></div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+//  DATA STORE
+// ============================================================
+const DB = {
+  students: [
+    { id: '2222222', name: 'Andiswa', password: '1234567', email: 'sipho@uni.ac.za' },
+    { id: 'u21002', name: 'Ayanda Nkosi',  password: 'pass123', email: 'ayanda@uni.ac.za' },
+    { id: 'u21003', name: 'Lerato Mokoena',password: 'pass123', email: 'lerato@uni.ac.za' },
+    { id: 'u21004', name: 'Thabo Sithole', password: 'pass123', email: 'thabo@uni.ac.za' },
+    { id: 'u21005', name: 'Zinhle Khumalo',password: 'pass123', email: 'zinhle@uni.ac.za' },
+  ],
+  admins: [
+    { id: 'admin', name: 'Khaya', password: 'khaya' }
+  ],
+  assignments: [],
+  submissions: []
+};
+
+// Demo assignment
+DB.assignments.push({
+  id: 'asgn-demo',
+  title: 'Lab 1 — Bubble Sort',
+  lang: 'both',
+  desc: 'Implement a bubble sort function that sorts a list of integers in ascending order.',
+  ioCases: [
+    { input: '[3,1,2]', expected: '[1, 2, 3]', label: 'Basic sort' },
+    { input: '[]',      expected: '[]',         label: 'Empty list' },
+    { input: '[5]',     expected: '[5]',         label: 'Single element' },
+    { input: '[1,1,1]', expected: '[1, 1, 1]',   label: 'Duplicates' },
+  ],
+  unitPy: `def test_bubble_sort():\n    assert bubble_sort([3,1,2]) == [1,2,3]\n\ndef test_negative():\n    assert bubble_sort([-1,-3,2]) == [-3,-1,2]`,
+  unitCpp: `assert(bubble_sort({3,1,2}) == vector<int>{1,2,3});\nassert(bubble_sort({}) == vector<int>{});`,
+  due: '',
+  created: new Date().toISOString()
+});
+
+// ============================================================
+//  STATE
+// ============================================================
+let currentRole = 'student';
+let currentUser = null;
+let isMarking = false;
+let activeIoCaseId = 0;
+let activeTcTab = 'io';
+
+// ============================================================
+//  LOGIN
+// ============================================================
+function selectRole(r) {
+  currentRole = r;
+  document.querySelectorAll('.role-tab').forEach((t,i)=>t.classList.toggle('active', (i===0&&r==='student')||(i===1&&r==='admin')));
+  document.getElementById('login-user').placeholder = r==='admin' ? 'admin' : 'u21234567';
+}
+
+function doLogin() {
+  const u = document.getElementById('login-user').value.trim();
+  const p = document.getElementById('login-pass').value;
+  const errEl = document.getElementById('login-error');
+  errEl.style.display='none';
+  if (currentRole === 'admin') {
+    const admin = DB.admins.find(a=>a.id===u && a.password===p);
+    if (!admin) { errEl.textContent='Invalid admin credentials.'; errEl.style.display='block'; return; }
+    currentUser = { ...admin, role: 'admin' };
+    showScreen('admin-screen');
+    document.getElementById('admin-name').textContent = admin.name;
+    document.getElementById('admin-avatar').textContent = admin.name[0];
+    renderAdminDashboard();
+  } else {
+    const student = DB.students.find(s=>s.id===u && s.password===p);
+    if (!student) { errEl.textContent='Invalid student ID or password.'; errEl.style.display='block'; return; }
+    currentUser = { ...student, role: 'student' };
+    showScreen('student-screen');
+    document.getElementById('student-display-name').textContent = student.name;
+    document.getElementById('student-avatar').textContent = student.name[0];
+    renderStudentAssignments();
+  }
+}
+
+function logout() {
+  currentUser = null;
+  document.getElementById('login-user').value='';
+  document.getElementById('login-pass').value='';
+  document.getElementById('login-error').style.display='none';
+  showScreen('login-screen');
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ============================================================
+//  ADMIN TABS
+// ============================================================
+function adminTab(name) {
+  document.querySelectorAll('.tab-bar .tab').forEach((t,i)=>t.classList.toggle('active', ['dashboard','students','assignments','submissions'][i]===name));
+  document.querySelectorAll('#admin-screen .tab-content').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  if(name==='dashboard') renderAdminDashboard();
+  if(name==='students') renderStudentsTable();
+  if(name==='assignments') renderAssignmentsTable();
+  if(name==='submissions') renderSubmissionsTab();
+}
+
+function renderAdminDashboard() {
+  const statsEl = document.getElementById('admin-stats');
+  const totalSubs = DB.submissions.length;
+  const avgScore = totalSubs ? Math.round(DB.submissions.reduce((a,s)=>a+s.score,0)/totalSubs) : 0;
+  const passing = DB.submissions.filter(s=>s.score>=50).length;
+  statsEl.innerHTML = `
+    <div class="stat-card"><div class="stat-label">Students</div><div class="stat-value blue">${DB.students.length}</div></div>
+    <div class="stat-card"><div class="stat-label">Assignments</div><div class="stat-value blue">${DB.assignments.length}</div></div>
+    <div class="stat-card"><div class="stat-label">Submissions</div><div class="stat-value">${totalSubs}</div></div>
+    <div class="stat-card"><div class="stat-label">Avg score</div><div class="stat-value ${avgScore>=50?'green':'red'}">${avgScore}%</div></div>
+    <div class="stat-card"><div class="stat-label">Passing (≥50%)</div><div class="stat-value green">${passing}</div></div>
+  `;
+  const recentBody = document.getElementById('recent-submissions-body');
+  const recent = [...DB.submissions].sort((a,b)=>new Date(b.ts)-new Date(a.ts)).slice(0,8);
+  recentBody.innerHTML = recent.length ? recent.map(s=>{
+    const st=DB.students.find(x=>x.id===s.studentId);
+    const as=DB.assignments.find(x=>x.id===s.assignmentId);
+    return `<tr>
+      <td>${st?st.name:s.studentId}</td>
+      <td>${as?as.title:'?'}</td>
+      <td><span class="badge ${scoreBadge(s.score)}">${s.score}%</span></td>
+      <td class="text-muted">${timeAgo(s.ts)}</td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="4" class="empty-state">No submissions yet</td></tr>';
+
+  const asgOverview = document.getElementById('assignment-overview-body');
+  asgOverview.innerHTML = DB.assignments.map(a=>{
+    const subs = DB.submissions.filter(s=>s.assignmentId===a.id).length;
+    const tcCount = (a.ioCases||[]).length + (a.unitPy?1:0);
+    return `<tr><td>${a.title}</td><td><span class="tag">${a.lang}</span></td><td>${tcCount}</td><td>${subs}</td></tr>`;
+  }).join('') || '<tr><td colspan="4" class="empty-state">No assignments</td></tr>';
+}
+
+function renderStudentsTable() {
+  document.getElementById('student-count-badge').textContent = DB.students.length;
+  const tbody = document.getElementById('students-table-body');
+  tbody.innerHTML = DB.students.map(s=>{
+    const subs = DB.submissions.filter(x=>x.studentId===s.id);
+    const avg = subs.length ? Math.round(subs.reduce((a,x)=>a+x.score,0)/subs.length) : '-';
+    return `<tr>
+      <td>${s.name}</td>
+      <td><span class="tag">${s.id}</span></td>
+      <td class="text-muted">${s.email||'—'}</td>
+      <td>${subs.length}</td>
+      <td>${avg!=='-'?`<span class="badge ${scoreBadge(avg)}">${avg}%</span>`:'—'}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="removeStudent('${s.id}')">Remove</button></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="6" class="empty-state">No students registered</td></tr>';
+}
+
+function registerStudent() {
+  const name = document.getElementById('new-student-name').value.trim();
+  const id   = document.getElementById('new-student-id').value.trim();
+  const pass = document.getElementById('new-student-pass').value;
+  const email= document.getElementById('new-student-email').value.trim();
+  if(!name||!id||!pass){ alert('Name, student ID, and password are required.'); return; }
+  if(DB.students.find(s=>s.id===id)){ alert('A student with that ID already exists.'); return; }
+  DB.students.push({ id, name, password: pass, email });
+  ['new-student-name','new-student-id','new-student-pass','new-student-email'].forEach(x=>document.getElementById(x).value='');
+  renderStudentsTable();
+}
+
+function removeStudent(id) {
+  if(!confirm('Remove this student?')) return;
+  DB.students = DB.students.filter(s=>s.id!==id);
+  renderStudentsTable();
+}
+
+// ASSIGNMENTS
+function switchTcTab(tab) {
+  activeTcTab = tab;
+  document.getElementById('tc-tab-io').classList.toggle('active', tab==='io');
+  document.getElementById('tc-tab-unit').classList.toggle('active', tab==='unit');
+  document.getElementById('tc-io-panel').style.display = tab==='io' ? '' : 'none';
+  document.getElementById('tc-unit-panel').style.display = tab==='unit' ? '' : 'none';
+}
+
+function addIOCase() {
+  const id = ++activeIoCaseId;
+  const div = document.createElement('div');
+  div.id = 'io-case-'+id;
+  div.style.cssText = 'background:var(--bg3);border-radius:var(--radius);padding:12px 14px;margin-bottom:8px;';
+  div.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+      <input type="text" placeholder="Test label (e.g. Basic sort)" value="Test case ${id}" style="background:transparent;border:none;outline:none;font-size:13px;font-weight:500;color:var(--text);width:200px" id="io-label-${id}" />
+      <button class="btn btn-danger btn-sm" onclick="document.getElementById('io-case-${id}').remove()">Remove</button>
+    </div>
+    <div class="form-row">
+      <div><div class="section-title">Input</div><textarea id="io-input-${id}" placeholder="[3,1,2]" style="min-height:60px"></textarea></div>
+      <div><div class="section-title">Expected output</div><textarea id="io-expected-${id}" placeholder="[1, 2, 3]" style="min-height:60px"></textarea></div>
+    </div>
+  `;
+  document.getElementById('io-cases-list').appendChild(div);
+}
+
+function getIoCases() {
+  const cases = [];
+  document.querySelectorAll('[id^="io-case-"]').forEach(el=>{
+    const id = el.id.split('-')[2];
+    cases.push({
+      label: document.getElementById('io-label-'+id).value,
+      input: document.getElementById('io-input-'+id).value.trim(),
+      expected: document.getElementById('io-expected-'+id).value.trim()
+    });
+  });
+  return cases;
+}
+
+function createAssignment() {
+  const title = document.getElementById('asgn-title').value.trim();
+  const lang  = document.getElementById('asgn-lang').value;
+  const desc  = document.getElementById('asgn-desc').value.trim();
+  const due   = document.getElementById('asgn-due').value;
+  if(!title){ alert('Title is required.'); return; }
+  const ioCases = getIoCases();
+  const unitPy  = document.getElementById('unit-py-code').value.trim();
+  const unitCpp = document.getElementById('unit-cpp-code').value.trim();
+  if(!ioCases.length && !unitPy && !unitCpp){ alert('Add at least one test case.'); return; }
+  DB.assignments.push({ id:'asgn-'+Date.now(), title, lang, desc, ioCases, unitPy, unitCpp, due, created:new Date().toISOString() });
+  ['asgn-title','asgn-desc','asgn-due','unit-py-code','unit-cpp-code'].forEach(x=>document.getElementById(x).value='');
+  document.getElementById('io-cases-list').innerHTML='';
+  activeIoCaseId=0;
+  renderAssignmentsTable();
+  alert('Assignment created!');
+}
+
+function renderAssignmentsTable() {
+  const tbody = document.getElementById('assignments-table-body');
+  tbody.innerHTML = DB.assignments.map(a=>{
+    const tcCount=(a.ioCases||[]).length+(a.unitPy?1:0)+(a.unitCpp?1:0);
+    const subs=DB.submissions.filter(s=>s.assignmentId===a.id).length;
+    const overdue=a.due&&new Date(a.due)<new Date();
+    return `<tr>
+      <td><span style="font-weight:500">${a.title}</span><br><span class="text-muted text-xs">${a.desc.slice(0,60)}...</span></td>
+      <td><span class="tag">${a.lang}</span></td>
+      <td>${tcCount}</td>
+      <td>${a.due?new Date(a.due).toLocaleDateString('en-ZA'):'Open'}</td>
+      <td><span class="badge ${overdue?'badge-red':'badge-green'}">${overdue?'Overdue':'Active'}</span></td>
+      <td><button class="btn btn-danger btn-sm" onclick="deleteAssignment('${a.id}')">Delete</button></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="6" class="empty-state">No assignments yet</td></tr>';
+}
+
+function deleteAssignment(id){ if(confirm('Delete this assignment?')){ DB.assignments=DB.assignments.filter(a=>a.id!==id); renderAssignmentsTable(); } }
+
+function renderSubmissionsTab() {
+  const filterAsgn=document.getElementById('filter-asgn');
+  filterAsgn.innerHTML='<option value="">All assignments</option>'+DB.assignments.map(a=>`<option value="${a.id}">${a.title}</option>`).join('');
+  const filterStudent=document.getElementById('filter-student');
+  filterStudent.innerHTML='<option value="">All students</option>'+DB.students.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
+  renderSubmissionsTable();
+}
+
+function renderSubmissionsTable() {
+  const fa=document.getElementById('filter-asgn').value;
+  const fs=document.getElementById('filter-student').value;
+  let subs=[...DB.submissions].filter(s=>(!fa||s.assignmentId===fa)&&(!fs||s.studentId===fs));
+  subs.sort((a,b)=>new Date(b.ts)-new Date(a.ts));
+  const tbody=document.getElementById('submissions-table-body');
+  tbody.innerHTML=subs.length?subs.map(s=>{
+    const st=DB.students.find(x=>x.id===s.studentId);
+    const as=DB.assignments.find(x=>x.id===s.assignmentId);
+    const passed=s.results.filter(r=>r.pass).length;
+    return `<tr>
+      <td>${st?st.name:s.studentId}</td>
+      <td>${as?as.title:'?'}</td>
+      <td><span class="tag">${s.lang}</span></td>
+      <td><span class="badge ${scoreBadge(s.score)}">${s.score}%</span></td>
+      <td>${passed}/${s.results.length}</td>
+      <td class="text-muted">${timeAgo(s.ts)}</td>
+      <td><button class="btn btn-secondary btn-sm" onclick='showResultModal(${JSON.stringify(s).replace(/'/g,"&#39;")})'>View</button></td>
+    </tr>`;
+  }).join(''):'<tr><td colspan="7" class="empty-state">No submissions</td></tr>';
+}
+
+// ============================================================
+//  STUDENT SIDE
+// ============================================================
+function studentTab(name) {
+  document.querySelectorAll('#student-screen .tab-bar .tab').forEach((t,i)=>t.classList.toggle('active', ['assignments','my-submissions'][i]===name));
+  document.querySelectorAll('#student-screen .tab-content').forEach(t=>t.classList.remove('active'));
+  document.getElementById('stab-'+name).classList.add('active');
+  if(name==='assignments') renderStudentAssignments();
+  if(name==='my-submissions') renderMySubmissions();
+}
+
+function renderStudentAssignments() {
+  const el=document.getElementById('student-assignments-list');
+  if(!DB.assignments.length){ el.innerHTML=`<div class="empty-state mt3"><div class="empty-state-icon">📋</div><div>No assignments yet. Check back later.</div></div>`; return; }
+  el.innerHTML='<div style="padding:24px;display:grid;gap:16px">'+DB.assignments.map(a=>{
+    const mySubs=DB.submissions.filter(s=>s.assignmentId===a.id&&s.studentId===currentUser.id);
+    const lastSub=mySubs.length?mySubs.sort((x,y)=>new Date(y.ts)-new Date(x.ts))[0]:null;
+    const overdue=a.due&&new Date(a.due)<new Date();
+    const tcCount=(a.ioCases||[]).length+(a.unitPy?1:0)+(a.unitCpp?1:0);
+    return `<div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">${a.title}</div>
+          <div class="card-sub">${a.desc}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">
+          <span class="badge ${overdue?'badge-red':'badge-green'}">${overdue?'Overdue':a.due?'Due '+new Date(a.due).toLocaleDateString('en-ZA'):'Open'}</span>
+          ${lastSub?`<span class="badge ${scoreBadge(lastSub.score)}">Last: ${lastSub.score}%</span>`:''}
+        </div>
+      </div>
+      <div class="flex items-center gap3" style="flex-wrap:wrap;margin-bottom:12px">
+        <span class="tag">${a.lang==='both'?'Python / C++':a.lang}</span>
+        <span class="text-sm text-muted">${tcCount} test case${tcCount!==1?'s':''}</span>
+        <span class="text-sm text-muted">${mySubs.length} submission${mySubs.length!==1?'s':''}</span>
+      </div>
+      <div class="flex gap2">
+        <button class="btn btn-primary" onclick="openSubmitModal('${a.id}')">Submit code</button>
+        ${lastSub?`<button class="btn btn-secondary" onclick='showResultModal(${JSON.stringify(lastSub).replace(/'/g,"&#39;")})'>View last result</button>`:''}
+      </div>
+    </div>`;
+  }).join('')+'</div>';
+}
+
+function renderMySubmissions() {
+  const subs=DB.submissions.filter(s=>s.studentId===currentUser.id).sort((a,b)=>new Date(b.ts)-new Date(a.ts));
+  const tbody=document.getElementById('my-submissions-body');
+  tbody.innerHTML=subs.length?subs.map(s=>{
+    const as=DB.assignments.find(x=>x.id===s.assignmentId);
+    const passed=s.results.filter(r=>r.pass).length;
+    return `<tr>
+      <td>${as?as.title:'?'}</td>
+      <td><span class="tag">${s.lang}</span></td>
+      <td><span class="badge ${scoreBadge(s.score)}">${s.score}%</span></td>
+      <td>${passed}/${s.results.length}</td>
+      <td class="text-muted">${timeAgo(s.ts)}</td>
+      <td><button class="btn btn-secondary btn-sm" onclick='showResultModal(${JSON.stringify(s).replace(/'/g,"&#39;")})'>View</button></td>
+    </tr>`;
+  }).join(''):'<tr><td colspan="6" class="empty-state">No submissions yet</td></tr>';
+}
+
+// ============================================================
+//  SUBMIT MODAL
+// ============================================================
+let submitAssignmentId = null;
+function openSubmitModal(asgnId) {
+  submitAssignmentId = asgnId;
+  const asgn = DB.assignments.find(a=>a.id===asgnId);
+  document.getElementById('submit-modal-title').textContent = 'Submit — '+asgn.title;
+  document.getElementById('submit-modal-body').innerHTML = `
+    <div class="field">
+      <label>Language</label>
+      <select id="submit-lang">
+        ${asgn.lang==='both'?'<option value="python">Python</option><option value="cpp">C++</option>':asgn.lang==='python'?'<option value="python">Python</option>':'<option value="cpp">C++</option>'}
+      </select>
+    </div>
+    <div class="field">
+      <label>Upload your code file <span class="text-muted text-xs">(.py or .cpp / .c)</span></label>
+      <div class="drop-zone" id="drop-zone" onclick="document.getElementById('code-file-input').click()" ondragover="event.preventDefault();this.classList.add('dragover')" ondragleave="this.classList.remove('dragover')" ondrop="handleFileDrop(event)">
+        <div class="drop-zone-icon">📂</div>
+        <div class="drop-zone-text">Click to browse or drag & drop</div>
+        <div class="drop-zone-hint">.py, .cpp, .c files accepted</div>
+        <div class="file-chosen" id="file-chosen-label"></div>
+      </div>
+      <input type="file" id="code-file-input" accept=".py,.cpp,.c,.h" style="display:none" onchange="handleFileSelect(this)">
+    </div>
+    <div class="field">
+      <label>Or paste your code directly</label>
+      <textarea id="code-paste" placeholder="# Paste your Python or C++ code here..." style="min-height:160px;font-family:var(--mono);font-size:12px"></textarea>
+    </div>
+    <div id="submit-error" class="err-msg" style="display:none"></div>
+    <div class="flex gap2 mt2">
+      <button class="btn btn-primary" id="submit-btn" onclick="submitCode()">
+        <span id="submit-btn-text">Run & mark</span>
+        <span id="submit-btn-loader" style="display:none" class="loader"></span>
+      </button>
+      <button class="btn btn-secondary" onclick="closeSubmitModal()">Cancel</button>
+    </div>
+  `;
+  document.getElementById('submit-modal').style.display='flex';
+}
+
+let chosenFileContent = null;
+function handleFileSelect(input) {
+  const file = input.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=e=>{ chosenFileContent=e.target.result; document.getElementById('file-chosen-label').textContent='✓ '+file.name; };
+  reader.readAsText(file);
+}
+function handleFileDrop(e) {
+  e.preventDefault(); document.getElementById('drop-zone').classList.remove('dragover');
+  const file=e.dataTransfer.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=ev=>{ chosenFileContent=ev.target.result; document.getElementById('file-chosen-label').textContent='✓ '+file.name; };
+  reader.readAsText(file);
+}
+function closeSubmitModal() { document.getElementById('submit-modal').style.display='none'; chosenFileContent=null; }
+
+// ============================================================
+//  MARKING ENGINE (Claude API)
+// ============================================================
+async function submitCode() {
+  const code = chosenFileContent || document.getElementById('code-paste').value.trim();
+  const lang = document.getElementById('submit-lang').value;
+  if(!code){ document.getElementById('submit-error').textContent='Please upload or paste your code.'; document.getElementById('submit-error').style.display='block'; return; }
+  document.getElementById('submit-error').style.display='none';
+  isMarking=true;
+  const btn=document.getElementById('submit-btn');
+  btn.disabled=true;
+  document.getElementById('submit-btn-text').textContent='Marking...';
+  document.getElementById('submit-btn-loader').style.display='inline-block';
+
+  const asgn=DB.assignments.find(a=>a.id===submitAssignmentId);
+  const results = await markCode(code, lang, asgn);
+  const passed=results.filter(r=>r.pass).length;
+  const score=results.length?Math.round((passed/results.length)*100):0;
+
+  const sub = {
+    id:'sub-'+Date.now(), studentId:currentUser.id, assignmentId:asgn.id,
+    lang, code, score, results, ts:new Date().toISOString(), feedback:''
+  };
+
+  // Generate AI feedback for failed tests
+  const failed=results.filter(r=>!r.pass);
+  if(failed.length>0) {
+    sub.feedback = await getAIFeedback(code, lang, asgn, failed, score);
+  }
+
+  DB.submissions.push(sub);
+  isMarking=false;
+  btn.disabled=false;
+  document.getElementById('submit-btn-text').textContent='Run & mark';
+  document.getElementById('submit-btn-loader').style.display='none';
+  closeSubmitModal();
+  showResultModal(sub);
+  if(currentRole==='student') renderStudentAssignments();
+}
+
+async function markCode(code, lang, asgn) {
+  const prompt = buildMarkingPrompt(code, lang, asgn);
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:1000,
+        system: `You are a code marking engine. You analyze student code and simulate running test cases against it WITHOUT actually executing code. You reason carefully about what the code would output for each test case. You MUST respond with ONLY a valid JSON array, no preamble, no markdown fences. Each element: {"label":"test name","pass":true/false,"actual":"what code outputs","reason":"brief explanation if fail"}`,
+        messages:[{role:'user',content:prompt}]
+      })
+    });
+    const data=await res.json();
+    const text=data.content.map(i=>i.text||'').join('').replace(/```json|```/g,'').trim();
+    return JSON.parse(text);
+  } catch(e) {
+    // Fallback: return all failed with error
+    const allTests=[...(asgn.ioCases||[]).map(c=>({label:c.label,pass:false,actual:'Error',reason:'Could not connect to marking service'}))];
+    if(asgn.unitPy&&lang==='python') allTests.push({label:'Unit tests (Python)',pass:false,actual:'Error',reason:'Could not connect to marking service'});
+    if(asgn.unitCpp&&lang==='cpp') allTests.push({label:'Unit tests (C++)',pass:false,actual:'Error',reason:'Could not connect to marking service'});
+    return allTests;
+  }
+}
+
+function buildMarkingPrompt(code, lang, asgn) {
+  let prompt = `Assignment: "${asgn.title}"\nDescription: ${asgn.desc}\nLanguage: ${lang}\n\nStudent code:\n\`\`\`\n${code}\n\`\`\`\n\nTest cases to evaluate:\n`;
+  (asgn.ioCases||[]).forEach((c,i)=>{ prompt+=`\nTest ${i+1} — "${c.label}":\n  Input: ${c.input}\n  Expected output: ${c.expected}`; });
+  if(lang==='python'&&asgn.unitPy) prompt+=`\n\nPython unit tests:\n${asgn.unitPy}`;
+  if(lang==='cpp'&&asgn.unitCpp) prompt+=`\n\nC++ unit tests:\n${asgn.unitCpp}`;
+  prompt+=`\n\nFor each test case, trace through the student's code and determine if it would produce the expected output. Return a JSON array with one object per test.`;
+  return prompt;
+}
+
+async function getAIFeedback(code, lang, asgn, failedTests, score) {
+  const failedSummary=failedTests.map(t=>`- "${t.label}": expected ${t.actual||'?'}, reason: ${t.reason||'wrong output'}`).join('\n');
+  try {
+    const res=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:1000,
+        system:`You are a helpful, encouraging teaching assistant who gives constructive feedback to students. Be specific, warm, and educational. Keep feedback concise (3-5 sentences max). Do NOT give away the full solution.`,
+        messages:[{role:'user',content:`A student scored ${score}% on "${asgn.title}". Their ${lang} code:\n\`\`\`\n${code}\n\`\`\`\n\nFailed tests:\n${failedSummary}\n\nGive brief, specific, encouraging feedback to help them improve. Mention what seems to be going wrong logically and give a hint (not the answer).`}]
+      })
+    });
+    const data=await res.json();
+    return data.content.map(i=>i.text||'').join('');
+  } catch(e){ return ''; }
+}
+
+// ============================================================
+//  RESULT MODAL
+// ============================================================
+function showResultModal(sub) {
+  const asgn=DB.assignments.find(a=>a.id===sub.assignmentId);
+  const passed=sub.results.filter(r=>r.pass).length;
+  const total=sub.results.length;
+  const color = sub.score>=70?'var(--green)':sub.score>=50?'var(--yellow)':'var(--red)';
+  const bgColor = sub.score>=70?'var(--green-bg)':sub.score>=50?'var(--yellow-bg)':'var(--red-bg)';
+  let html=`
+    <div class="score-circle" style="background:${bgColor};border:2px solid ${color}">
+      <span class="score-big" style="color:${color}">${sub.score}%</span>
+      <span class="score-sub" style="color:${color}">${passed}/${total} passed</span>
+    </div>
+    <div class="progress-bar mb2">
+      <div class="progress-fill ${sub.score>=70?'green':sub.score>=50?'yellow':'red'}" style="width:${sub.score}%"></div>
+    </div>
+    <div class="flex gap2 mb2" style="flex-wrap:wrap">
+      <span class="tag">${asgn?asgn.title:'Assignment'}</span>
+      <span class="tag">${sub.lang}</span>
+      <span class="text-muted text-xs">${timeAgo(sub.ts)}</span>
+    </div>
+    <div class="section-title mb1">Test results</div>
+  `;
+  html+=sub.results.map((r,i)=>`
+    <div class="test-result-item ${r.pass?'pass':'fail'}">
+      <div class="test-result-header">
+        <span class="test-result-name">${r.label||'Test '+(i+1)}</span>
+        <span class="badge ${r.pass?'badge-green':'badge-red'}">${r.pass?'Passed':'Failed'}</span>
+      </div>
+      ${!r.pass&&r.actual?`<div class="test-result-body"><div class="test-result-label">Got</div>${r.actual}</div>`:''}
+      ${!r.pass&&r.reason?`<div class="test-result-body mt1"><div class="test-result-label">Issue</div>${r.reason}</div>`:''}
+    </div>
+  `).join('');
+  if(sub.feedback){
+    html+=`<div class="ai-feedback">
+      <div class="ai-feedback-header">✦ AI tutor feedback</div>
+      <div class="ai-feedback-body">${sub.feedback}</div>
+    </div>`;
+  }
+  if(sub.code){
+    html+=`<div class="divider"></div><div class="section-title mb1">Submitted code</div><div class="code-block">${escHtml(sub.code)}</div>`;
+  }
+  document.getElementById('result-modal-body').innerHTML=html;
+  document.getElementById('result-modal').style.display='flex';
+}
+
+// ============================================================
+//  HELPERS
+// ============================================================
+function scoreBadge(s){ return s>=70?'badge-green':s>=50?'badge-yellow':'badge-red'; }
+function timeAgo(iso) {
+  const d=new Date(iso),n=new Date(),diff=n-d;
+  if(diff<60000) return 'just now';
+  if(diff<3600000) return Math.floor(diff/60000)+'m ago';
+  if(diff<86400000) return Math.floor(diff/3600000)+'h ago';
+  return Math.floor(diff/86400000)+'d ago';
+}
+function escHtml(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+</script>
+</body>
+</html>
